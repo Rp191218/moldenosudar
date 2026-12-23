@@ -53,3 +53,8 @@ test('index.html lleva las mismas reglas que el núcleo', () => {
   const copia = leer('../index.html').match(/\/\/ <nucleo>\n([\s\S]*?)\/\/ <\/nucleo>/)[1];
   assert.equal(copia, leer('../nucleo/molde-sin-sudar.mjs').replace(/^export /gm, ''));
 });
+
+test('el plan de integración lleva el código actual', () => {
+  const plan = leer('../PLAN-INTEGRACION.md');
+  for (const f of ['../nucleo/molde-sin-sudar.mjs', '../netlify/functions/molde-sin-sudar.mjs']) assert.ok(plan.includes(leer(f)), f);
+});

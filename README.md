@@ -9,6 +9,8 @@ Con la **Temp OUT** y la **HR** del termohigrómetro HTC-2 da el punto de rocío
 | Núcleo | `nucleo/molde-sin-sudar.mjs` | Todas las reglas: fórmula, redondeo, rangos y mensajes. Único lugar donde se cambian. |
 | Backend | `netlify/functions/molde-sin-sudar.mjs` | Publica el núcleo en `/api/molde-sin-sudar`. |
 | Pantalla | `index.html` | Interfaz de celular y computadora. Lleva una copia del núcleo y funciona sin internet. |
+| Guía y logo | `recursos/` | Foto con flechas y logo, sueltos para usarlos en otra app. |
+| Plan | `PLAN-INTEGRACION.md` | Instrucciones para que Claude agregue esto a otra app. |
 | Pruebas | `test/` | `node --test`. Falla si la pantalla y el núcleo dejan de coincidir. |
 
 ## Flujo
