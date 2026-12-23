@@ -12,6 +12,17 @@ Agregar una sección donde el operario escribe la **Temp OUT** y la **HR** que m
 
 Debe funcionar en el celular, sin internet y con el diseño que ya tiene la app.
 
+## Contexto: qué se habló y qué se decidió
+
+- **El problema:** si el agua fría baja del punto de rocío, el molde suda. El operario necesita saber hasta cuánto puede bajarla sin calcular nada.
+- **Lo pedido:** colocar la HR y la Temp OUT del equipo, ver el punto de rocío, y que el chiller salga 1 grado menos que el agua fría (si pide agua a 20 como mínimo, chiller a 19). Con una guía en una esquina que muestre la foto con flechas, y con el logo y los colores de Layconsa.
+- **Primera versión, ya hecha:** `index.html`, una calculadora completa para celular y computadora. Sirve de referencia visual.
+- **Después se decidió** llevar la idea a otra app web instalable en Netlify, que ya existe. Por eso las reglas se separaron en un núcleo y se agregó un endpoint. No se ha desplegado ni probado todavía en un sitio real de Netlify.
+- **La foto de ejemplo muestra MAX:** esos números son el máximo guardado, no los del momento. De ahí el aviso sobre el botón MEMORY.
+- **La HR se mide en la caja y la Temp OUT en la punta del cable.** Si están separadas, el resultado se desvía: en la foto, usar IN (30.1) en vez de OUT (30.7) da chiller a 26 y no a 27. De ahí el aviso de ponerlas juntas.
+- **Con aire muy seco** el cálculo daba valores como −9 °C. Se decidió no mostrar un número de chiller en ese caso.
+- **Pendiente:** integrar en la otra app, que es lo que pide este plan, y definir si se guardará un historial.
+
 ## Archivos de partida
 
 Repositorio: https://github.com/Rp191218/moldenosudar (rama `claude/compassionate-rubin-063cw6`)
