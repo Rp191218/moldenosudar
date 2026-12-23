@@ -105,32 +105,68 @@ button:focus-visible,summary:focus-visible{outline:3px solid var(--azul);outline
 <dialog id="dlg" aria-label="Qué leer en el equipo"><div id="copia" class="guia"></div><button id="cerrar" type="button">Entendido</button></dialog>
 <script>
 {
-const RESTA_CHILLER = 1; // °C que el chiller va por debajo del agua fría
+// <nucleo>
+// Reglas de "Molde sin sudar". Sin dependencias: sirve igual en el navegador y en Netlify Functions.
+// index.html lleva una copia literal de este bloque; test/ falla si dejan de coincidir.
+
+const REGLAS = {
+  restaChiller: 1,             // °C que el chiller va por debajo del agua fría
+  chillerSeguro: 5,            // por debajo de esto no se ordena un valor: el agua se puede congelar
+  temp: { min: 0, max: 50 },   // rango aceptado de Temp OUT, °C
+  hr: { min: 10, max: 100 },   // rango aceptado de HR, %
+};
+
+// Punto de rocío en °C, fórmula de Magnus
+function puntoDeRocio(temp, hr) {
+  const g = Math.log(hr / 100) + (17.625 * temp) / (243.04 + temp);
+  return (243.04 * g) / (17.625 - g);
+}
+
+// Acepta número o texto, con coma o punto. Vacío = null, ilegible = NaN
+function leerNumero(valor) {
+  const s = String(valor ?? '').trim().replace(',', '.');
+  if (s === '') return null;
+  return /^-?(\d+\.?\d*|\.\d+)$/.test(s) ? Number(s) : NaN;
+}
+
+// Entrada: lo que se leyó del equipo. Salida: siempre la misma forma, con estado
+// 'ok' | 'seco' | 'incompleto' | 'error'. El chiller solo trae número cuando estado es 'ok'.
+function evaluar(entrada) {
+  const temp = leerNumero(entrada.temp), hr = leerNumero(entrada.hr);
+  const salida = (estado, titulo, mensaje, datos) =>
+    ({ estado, titulo, mensaje, rocio: null, aguaMinima: null, chiller: null, ...datos });
+  const fuera = (n, r) => n !== null && !(n >= r.min && n <= r.max);
+
+  if (fuera(temp, REGLAS.temp)) return salida('error', 'Revisa el dato', temp > REGLAS.temp.max
+    ? 'Temp OUT muy alta. ¿No la cruzaste con la HR?'
+    : `Revisa la Temp OUT: debe estar entre ${REGLAS.temp.min} y ${REGLAS.temp.max} °C.`);
+  if (fuera(hr, REGLAS.hr)) return salida('error', 'Revisa el dato',
+    `Revisa la HR: debe estar entre ${REGLAS.hr.min} y ${REGLAS.hr.max} %.`);
+  if (temp === null || hr === null) return salida('incompleto', 'Escribe Temp OUT y HR',
+    temp === null && hr === null ? 'Copia los dos números de tu equipo.' : temp === null ? 'Falta la Temp OUT.' : 'Falta la HR.');
+
+  // + 0 evita mostrar "-0"
+  const rocio = Math.round(puntoDeRocio(temp, hr) * 10) / 10 + 0;
+  const aguaMinima = Math.ceil(rocio) + 0;
+  const chiller = aguaMinima - REGLAS.restaChiller;
+  if (chiller < REGLAS.chillerSeguro) return salida('seco', 'Aire seco: el molde no suda',
+    'Deja el chiller en su temperatura normal, no hace falta cambiarlo.', { rocio, aguaMinima });
+  return salida('ok', `Pon el chiller en ${chiller} °C`,
+    `Con el agua a ${aguaMinima} °C o más, el molde no suda.`, { rocio, aguaMinima, chiller });
+}
+// </nucleo>
+
 const $ = i => document.getElementById(i), temp = $('temp'), hr = $('hr'), aviso = $('aviso');
 let ejemplo = true;
 
-const rocio = (t, h) => { const g = Math.log(h / 100) + 17.625 * t / (243.04 + t); return 243.04 * g / (17.625 - g); };
-const leer = e => { const s = e.value.trim().replace(',', '.'); return s === '' ? null : /^-?\d*\.?\d+$|^-?\d+\.$/.test(s) ? +s : NaN; };
-
-function error(t, h) {
-  if (t !== null && !(t >= 0 && t <= 50)) return t > 50 ? 'Temp OUT muy alta. ¿No la cruzaste con la HR?' : 'Revisa la Temp OUT: debe estar entre 0 y 50 °C.';
-  if (h !== null && !(h >= 10 && h <= 100)) return 'Revisa la HR: debe estar entre 10 y 100 %.';
-  return '';
-}
 function pintar() {
-  const t = leer(temp), h = leer(hr), mal = error(t, h);
-  let r = '–', a = '–', c = '–', titulo = 'Escribe Temp OUT y HR', msg = mal;
-  if (mal) titulo = 'Revisa el dato';
-  else if (t !== null && h !== null) {
-    const d = Math.round(rocio(t, h) * 10) / 10 + 0, agua = Math.ceil(d) + 0;
-    r = d.toFixed(1); a = agua; c = agua - RESTA_CHILLER;
-    titulo = c < 5 ? 'Aire seco: el molde no suda' : `Pon el chiller en ${c} °C`;
-    msg = ejemplo ? 'Ejemplo de la foto. Toca un campo y escribe lo que marca tu equipo.'
-      : c < 5 ? 'Deja el chiller en su temperatura normal. No bajes hasta el mínimo calculado: el agua se puede congelar.'
-      : `Con el agua a ${a} °C o más, el molde no suda.`;
-  } else msg = t === null && h === null ? 'Copia los dos números de tu equipo.' : t === null ? 'Falta la Temp OUT.' : 'Falta la HR.';
-  $('rocio').textContent = r; $('agua').textContent = a; $('chiller').textContent = c;
-  $('titulo').textContent = titulo; aviso.textContent = msg; aviso.className = mal ? 'mal' : '';
+  const r = evaluar({ temp: temp.value, hr: hr.value });
+  $('rocio').textContent = r.rocio?.toFixed(1) ?? '–';
+  $('agua').textContent = r.aguaMinima ?? '–';
+  $('chiller').textContent = r.chiller ?? '–';
+  $('titulo').textContent = r.titulo;
+  aviso.textContent = ejemplo ? 'Ejemplo de la foto. Toca un campo y escribe lo que marca tu equipo.' : r.mensaje;
+  aviso.className = r.estado === 'error' ? 'mal' : '';
 }
 for (const e of [temp, hr]) {
   // El ejemplo se borra completo para no mezclar un dato real con uno de la foto
